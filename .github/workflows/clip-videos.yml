@@ -1,0 +1,74 @@
+name: Process and Clip Videos
+on:
+push:
+branches: [ main ]
+paths:
+- 'clips.json'
+workflow_dispatch:
+inputs:
+video_url:
+description: 'Direct URL to source video'
+required: true
+type: string
+start_time:
+description: 'Clip start time'
+required: true
+default: '00:00:00'
+type: string
+duration:
+description: 'Clip duration'
+required: true
+default: '30'
+type: string
+output_name:
+description: 'Output filename'
+required: true
+default: 'clipped-video'
+type: string
+jobs:
+clip-video:
+runs-on: ubuntu-latest
+env:
+WORK_DIR: ${{ runner.temp }}/video-work
+steps:
+- name: Checkout repository
+uses: actions/checkout@v4
+- name: Install FFmpeg
+run: |
+sudo apt-get update
+sudo apt-get install -y ffmpeg jq
+- name: Prepare temp workspace
+run: mkdir -p "$WORK_DIR"
+- name: Download source video & clip with FFmpeg
+shell: bash
+run: |
+set -euo pipefail
+if [ "{{ github.event_name }}" = "workflow_dispatch" ]; then
+SRC_URL="{{ inputs.video_url }}"
+START="{{ inputs.start_time }}"
+DUR="{{ inputs.duration }}"
+OUT_NAME="${{ inputs.output_name }}"
+curl -fL "$SRC_URL" -o "$WORK_DIR/input.mp4"
+ffmpeg -y -ss "$START" -i "$WORK_DIR/input.mp4" -t "DUR" \
+-c:v libx264 -preset fast -crf 23 -c:a aac -movflags +faststart \
+"$WORK_DIR/${OUT_NAME}.mp4"
+else
+jq -c '.[]' clips.json | while read -r item; do
+SRC_URL=(echo "item" | jq -r '.url')
+START=(echo "item" | jq -r '.start')
+DUR=(echo "item" | jq -r '.duration')
+OUT_NAME=(echo "$item" | jq -r '.output')
+curl -fL "$SRC_URL" -o "$WORK_DIR/input.mp4"
+ffmpeg -y -ss "$START" -i "$WORK_DIR/input.mp4" -t "$DUR" 
+-c:v libx264 -preset fast -crf 23 -c:a aac -movflags +faststart 
+"WORK_DIR/{OUT_NAME}.mp4"
+rm -f "$WORK_DIR/input.mp4"
+done
+fi
+- name: Upload processed clips as artifact
+uses: actions/upload-artifact@v4
+with:
+name: processed-clips-${{ github.run_id }}
+path: ${{ runner.temp }}/video-work/*.mp4
+if-no-files-found: error
+retention-days: 7
