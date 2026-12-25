@@ -48,7 +48,8 @@ SRC_URL="{{ inputs.video_url }}"
 START="{{ inputs.start_time }}"
 DUR="{{ inputs.duration }}"
 OUT_NAME="${{ inputs.output_name }}"
-curl -fL "$SRC_URL" -o "$WORK_DIR/input.mp4"
+pip install -q gdown && gdown --fuzzy "[https://drive.google.com/file/d/1BpyAfiEFLYrHvDT3D7yksbXZJeqN3br0/view?usp=sharing](https://drive.google.com/file/d/1BpyAfiEFLYrHvDT3D7yksbXZJeqN3br0/view?usp=sharing)" -O input.mp4
+
 ffmpeg -y -ss "$START" -i "$WORK_DIR/input.mp4" -t "DUR" \
 -c:v libx264 -preset fast -crf 23 -c:a aac -movflags +faststart \
 "$WORK_DIR/${OUT_NAME}.mp4"
